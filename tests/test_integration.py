@@ -2342,6 +2342,353 @@ class TestRealWorldVertretungsplan(unittest.TestCase):
         self.assertTrue(sub["applies_to_child"])
 
 
+class TestRecorderAttributesAndDefensivePortalJson(unittest.TestCase):
+    """Tests for Recorder _unrecorded_attributes and defensive portal appointments JSON handling."""
+
+    def test_sensor_unrecorded_attributes_config(self):
+        """Verify sensors exclude extra attributes from recorder while keeping live values & panel attributes."""
+        import types
+        from unittest.mock import patch
+
+        MATCH_ALL_SENTINEL = "*"
+
+        ha_mod = types.ModuleType("homeassistant")
+        ha_components = types.ModuleType("homeassistant.components")
+        ha_sensor = types.ModuleType("homeassistant.components.sensor")
+        ha_config_entries = types.ModuleType("homeassistant.config_entries")
+        ha_const = types.ModuleType("homeassistant.const")
+        ha_core = types.ModuleType("homeassistant.core")
+        ha_helpers = types.ModuleType("homeassistant.helpers")
+        ha_dispatcher = types.ModuleType("homeassistant.helpers.dispatcher")
+        ha_entity = types.ModuleType("homeassistant.helpers.entity")
+        ha_entity_platform = types.ModuleType("homeassistant.helpers.entity_platform")
+        ha_util = types.ModuleType("homeassistant.util")
+
+        class _SensorEntity:
+            pass
+
+        class _SensorStateClass:
+            MEASUREMENT = "measurement"
+
+        ha_sensor.SensorEntity = _SensorEntity
+        ha_sensor.SensorStateClass = _SensorStateClass
+        ha_config_entries.ConfigEntry = object
+        ha_const.MATCH_ALL = MATCH_ALL_SENTINEL
+        ha_core.HomeAssistant = object
+        ha_core.callback = lambda fn: fn
+        ha_dispatcher.async_dispatcher_connect = lambda *args, **kwargs: (lambda: None)
+        ha_entity.DeviceInfo = dict
+        ha_entity_platform.AddEntitiesCallback = object
+        ha_util.slugify = lambda value: str(value).lower().replace(" ", "_")
+
+        stub_modules = {
+            "homeassistant": ha_mod,
+            "homeassistant.components": ha_components,
+            "homeassistant.components.sensor": ha_sensor,
+            "homeassistant.config_entries": ha_config_entries,
+            "homeassistant.const": ha_const,
+            "homeassistant.core": ha_core,
+            "homeassistant.helpers": ha_helpers,
+            "homeassistant.helpers.dispatcher": ha_dispatcher,
+            "homeassistant.helpers.entity": ha_entity,
+            "homeassistant.helpers.entity_platform": ha_entity_platform,
+            "homeassistant.util": ha_util,
+        }
+        if "custom_components" not in sys.modules:
+            cc_pkg = types.ModuleType("custom_components")
+            cc_pkg.__path__ = [str(project_root / "custom_components")]
+            stub_modules["custom_components"] = cc_pkg
+        if "custom_components.school_grades" not in sys.modules:
+            sg_pkg = types.ModuleType("custom_components.school_grades")
+            sg_pkg.__path__ = [str(project_root / "custom_components" / "school_grades")]
+            stub_modules["custom_components.school_grades"] = sg_pkg
+
+        with patch.dict(sys.modules, stub_modules):
+            sensor_spec = importlib.util.spec_from_file_location(
+                "custom_components.school_grades.sensor",
+                project_root / "custom_components" / "school_grades" / "sensor.py",
+            )
+            sensor_mod = importlib.util.module_from_spec(sensor_spec)
+            sensor_spec.loader.exec_module(sensor_mod)
+
+        TotalSensor = sensor_mod.SchoolGradeTotalSensor
+        SubjectSensor = sensor_mod.SchoolGradeSubjectSensor
+
+        self.assertIsInstance(TotalSensor._unrecorded_attributes, frozenset)
+        self.assertIn(MATCH_ALL_SENTINEL, TotalSensor._unrecorded_attributes)
+        self.assertIsInstance(SubjectSensor._unrecorded_attributes, frozenset)
+        self.assertIn(MATCH_ALL_SENTINEL, SubjectSensor._unrecorded_attributes)
+
+        data = SchoolGradesData("Richard")
+        data.add_grade("Mathematik", 2.0, 2.0, "Schulaufgabe")
+        data.update_timetable_cell("slot_1", "monday", "Mathematik", "R101", "Hr. Meyer")
+        data.set_portal_settings(
+            enabled=True,
+            school="demo-gym",
+            username="eltern@example.com",
+            student_id="42",
+            student_name="Richard M.",
+        )
+        data.set_portal_appointments([
+            {
+                "id": "1",
+                "title": "Schulaufgabe in Mathematik",
+                "date": "2026-12-20",
+                "start": "2026-12-20T08:00:00",
+                "end": "2026-12-20T09:00:00",
+                "class": "event-important",
+                "is_exam": True,
+                "subject": "Mathematik",
+            }
+        ])
+        data.set_portal_substitutions({"available": True, "stand": "15.12.2026", "days": []})
+        data.set_subject_aliases({"Mathematik": ["M", "Ma"]})
+        data.set_notification_settings(["notify.mobile_app_papa"], True, True)
+
+        class _FakeStorage:
+            def __init__(self, d):
+                self.child_name = d.child_name
+                self.data = d
+
+        fake_storage = _FakeStorage(data)
+        total_sensor = TotalSensor(fake_storage, "entry_1")
+        subj_sensor = SubjectSensor(fake_storage, "entry_1", "Mathematik")
+
+        self.assertEqual(total_sensor.native_value, 2.0)
+        self.assertEqual(subj_sensor.native_value, 2.0)
+
+        total_attrs = total_sensor.extra_state_attributes
+        for expected_key in (
+            "kind_name",
+            "timetable",
+            "upcoming_events",
+            "portal_appointments",
+            "portal_exams",
+            "portal_substitutions",
+            "subject_aliases",
+            "subjects_summary",
+            "prepared_subjects",
+            "notify_entities",
+            "portal_school",
+            "portal_username",
+        ):
+            self.assertIn(expected_key, total_attrs)
+
+        subj_attrs = subj_sensor.extra_state_attributes
+        for expected_key in (
+            "kind_name",
+            "subject_name",
+            "grade_count",
+            "grades",
+            "section_visibility",
+        ):
+            self.assertIn(expected_key, subj_attrs)
+        self.assertEqual(subj_attrs["grade_count"], 1)
+
+    def test_decode_appointments_payload_defensive(self):
+        """Verify decode_appointments_payload handles BOM, HTML, empty, scalar, and HTTP error payloads."""
+        decode = portal_mod.decode_appointments_payload
+
+        # Valid JSON dict with UTF-8 BOM and text/html PHP Content-Type
+        payload, err = decode(
+            '\ufeff  {"success": 1, "result": [{"id": "1", "title": "Test"}]}  ',
+            content_type="text/html; charset=utf-8",
+            status=200,
+        )
+        self.assertIsNone(err)
+        self.assertIsInstance(payload, dict)
+        self.assertEqual(payload["success"], 1)
+
+        # Valid JSON list
+        payload_list, err_list = decode('[{"id": "1", "title": "Klausur"}]', content_type="application/json")
+        self.assertIsNone(err_list)
+        self.assertIsInstance(payload_list, list)
+
+        # Empty / None / whitespace-only
+        for empty_val in ("", None, "\n        \t  "):
+            res, err_empty = decode(empty_val)
+            self.assertIsNone(res)
+            self.assertEqual(err_empty, "empty response")
+
+        # HTML login/error page starting on line 2 column 9 (the reported real-world pattern)
+        html_resp = "\n        <!DOCTYPE html><html><body>Login</body></html>"
+        res_html, err_html = decode(html_resp, content_type="text/html", status=200)
+        self.assertIsNone(res_html)
+        self.assertIsNotNone(err_html)
+        self.assertTrue(err_html.startswith("non-JSON/HTML response"))
+
+        # Plain text PHP warning
+        res_php, err_php = decode("Warning: Undefined array key 1 in /api/ws_get_termine.php", content_type="text/html")
+        self.assertIsNone(res_php)
+        self.assertTrue(err_php.startswith("invalid JSON:"))
+
+        # Truncated JSON
+        res_trunc, err_trunc = decode('{"success": 1, "result": [')
+        self.assertIsNone(res_trunc)
+        self.assertTrue(err_trunc.startswith("invalid JSON:"))
+
+        # Non-container JSON scalars
+        for scalar in ("null", "false", "0"):
+            res_sc, err_sc = decode(scalar)
+            self.assertIsNone(res_sc)
+            self.assertTrue(err_sc.startswith("unexpected JSON payload type"))
+
+        # Non-200 HTTP statuses
+        res_503, err_503 = decode("{}", status=503)
+        self.assertIsNone(res_503)
+        self.assertEqual(err_503, "HTTP 503")
+
+        res_403, err_403 = decode("Forbidden", status=403)
+        self.assertIsNone(res_403)
+        self.assertEqual(err_403, "HTTP 403")
+
+    def test_parse_appointments_defensive_inputs(self):
+        """Verify parse_appointments rejects HTML/whitespace/error payloads cleanly and accepts BOM JSON."""
+        self.assertEqual(
+            portal_mod.parse_appointments("\n        <!DOCTYPE html><html><body>Login</body></html>"),
+            [],
+        )
+        self.assertEqual(portal_mod.parse_appointments("\n        "), [])
+        self.assertEqual(
+            portal_mod.parse_appointments({"success": 0, "error": "session expired"}),
+            [],
+        )
+
+        bom_parsed = portal_mod.parse_appointments("\ufeff" + portal_mod.DEMO_JSON_APPOINTMENT)
+        self.assertEqual(len(bom_parsed), 3)
+
+    def test_async_fetch_child_portal_data_html_appointments_fallback(self):
+        """Verify async_fetch_child_portal_data handles HTML/error responses without WARNING and uses fallback."""
+        import asyncio
+        from unittest.mock import AsyncMock, patch
+
+        class _FakeResponse:
+            def __init__(self, status=200, text="", content_type="text/html", headers=None):
+                self.status = status
+                self._text = text
+                self.content_type = content_type
+                self.headers = headers or {"Content-Type": content_type}
+
+            async def text(self):
+                return self._text
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+        class _FakeSession:
+            def __init__(self, response):
+                self._response = response
+
+            def get(self, url):
+                return self._response
+
+        class _FakeStudent:
+            def __init__(self, appointments=None):
+                self.student_id = "123"
+                self.fullname = "Max Mustermann"
+                self.appointments = appointments
+
+        async def run_cases():
+            with patch.object(portal_mod, "HAVE_PYELTERNPORTAL", True), patch.object(
+                portal_mod, "ElternPortalAPI"
+            ) as mock_api_cls:
+                mock_api = mock_api_cls.return_value
+                mock_api.base_url = "https://demo.eltern-portal.org"
+                mock_api.async_base_online = AsyncMock()
+                mock_api.async_login_online = AsyncMock()
+                mock_api.async_set_child_online = AsyncMock()
+                mock_api.async_logout_online = AsyncMock()
+
+                # 1. HTTP 200 HTML response, no fallback -> success=True, [], NO warning logs
+                mock_api.students = [_FakeStudent(appointments=None)]
+                sess_html = _FakeSession(
+                    _FakeResponse(
+                        status=200,
+                        text="\n        <!DOCTYPE html><html><body>Login</body></html>",
+                        content_type="text/html",
+                    )
+                )
+                with self.assertLogs(portal_mod._LOGGER, level="DEBUG") as log_ctx:
+                    res_html = await portal_mod.async_fetch_child_portal_data(
+                        session=sess_html,
+                        school="testgym",
+                        username="u",
+                        password="p",
+                        student_id="123",
+                        fetch_timetable=False,
+                        fetch_substitutions=False,
+                        fetch_appointments=True,
+                    )
+                self.assertTrue(res_html["success"])
+                self.assertEqual(res_html["appointments"], [])
+                self.assertFalse(any(r.levelname == "WARNING" for r in log_ctx.records))
+
+                # 2. HTTP 200 HTML response WITH student.appointments fallback -> fallback parsed
+                mock_api.students = [_FakeStudent(appointments=portal_mod.DEMO_JSON_APPOINTMENT)]
+                res_fb = await portal_mod.async_fetch_child_portal_data(
+                    session=sess_html,
+                    school="testgym",
+                    username="u",
+                    password="p",
+                    student_id="123",
+                    fetch_timetable=False,
+                    fetch_substitutions=False,
+                    fetch_appointments=True,
+                )
+                self.assertTrue(res_fb["success"])
+                self.assertEqual(len(res_fb["appointments"]), 3)
+
+                # 3. HTTP 200 valid JSON with content_type='text/html' and BOM -> parsed normally
+                mock_api.students = [_FakeStudent(appointments=None)]
+                sess_bom_json = _FakeSession(
+                    _FakeResponse(
+                        status=200,
+                        text="\ufeff" + portal_mod.DEMO_JSON_APPOINTMENT,
+                        content_type="text/html",
+                    )
+                )
+                res_bom = await portal_mod.async_fetch_child_portal_data(
+                    session=sess_bom_json,
+                    school="testgym",
+                    username="u",
+                    password="p",
+                    student_id="123",
+                    fetch_timetable=False,
+                    fetch_substitutions=False,
+                    fetch_appointments=True,
+                )
+                self.assertTrue(res_bom["success"])
+                self.assertEqual(len(res_bom["appointments"]), 3)
+
+                # 4. HTTP 500 error -> success=True, [], NO warning logs
+                sess_500 = _FakeSession(
+                    _FakeResponse(
+                        status=500,
+                        text="Internal Server Error",
+                        content_type="text/html",
+                    )
+                )
+                with self.assertLogs(portal_mod._LOGGER, level="DEBUG") as log_ctx_500:
+                    res_500 = await portal_mod.async_fetch_child_portal_data(
+                        session=sess_500,
+                        school="testgym",
+                        username="u",
+                        password="p",
+                        student_id="123",
+                        fetch_timetable=False,
+                        fetch_substitutions=False,
+                        fetch_appointments=True,
+                    )
+                self.assertTrue(res_500["success"])
+                self.assertEqual(res_500["appointments"], [])
+                self.assertFalse(any(r.levelname == "WARNING" for r in log_ctx_500.records))
+
+        asyncio.run(run_cases())
+
+
 def validate_json_yaml_files():
     json_files = list(project_root.glob("**/*.json"))
     for jf in json_files:

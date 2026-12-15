@@ -7,6 +7,7 @@ from typing import Any
 
 from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import MATCH_ALL
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import DeviceInfo
@@ -75,6 +76,9 @@ class SchoolGradeSubjectSensor(SensorEntity):
     _attr_icon = "mdi:school"
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_has_entity_name = False
+    # Exclude extra attributes (growing grades list, UI settings) from the recorder
+    # database; the numeric grade average state and core metadata stay recorded.
+    _unrecorded_attributes = frozenset({MATCH_ALL})
 
     def __init__(
         self, storage: SchoolGradesStorage, entry_id: str, subject: str
@@ -140,8 +144,12 @@ class SchoolGradeTotalSensor(SensorEntity):
     _attr_icon = "mdi:calculator-variant"
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_has_entity_name = False
-    # Keep portal account details out of the recorder database
-    _unrecorded_attributes = frozenset({"portal_school", "portal_username"})
+    # Exclude extra attributes (large UI/panel lists like timetable, upcoming_events,
+    # portal_appointments, portal_exams, portal_substitutions, subject_aliases, plus
+    # sensitive portal account details and high-churn timestamps) from the recorder
+    # database so state_attributes never exceed HA's 16 KB limit. Live states,
+    # frontend panel, templates, automations, and GPA history remain unaffected.
+    _unrecorded_attributes = frozenset({MATCH_ALL})
 
     def __init__(self, storage: SchoolGradesStorage, entry_id: str) -> None:
         """Initialize total average sensor."""

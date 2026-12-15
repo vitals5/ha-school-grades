@@ -951,6 +951,43 @@ def extract_exam_subject(
     return ""
 
 
+def decode_appointments_payload(
+    raw_text: str | None,
+    content_type: str = "",
+    status: int = 200,
+) -> tuple[Any | None, str | None]:
+    """Safely decode an Eltern-Portal appointments response into JSON data.
+
+    Returns a tuple of (decoded_payload, error_reason). Returns (None, reason)
+    for non-200 HTTP statuses, empty bodies, HTML pages (e.g. login redirects
+    or error pages), invalid JSON, or non-container JSON values.
+    """
+    if status != 200:
+        return None, f"HTTP {status}"
+    if not raw_text:
+        return None, "empty response"
+
+    cleaned = raw_text.lstrip("\ufeff").strip()
+    if not cleaned:
+        return None, "empty response"
+
+    snippet = re.sub(r"\s+", " ", cleaned)[:120]
+    ct_label = content_type or "unknown"
+
+    if cleaned.startswith("<"):
+        return None, f"non-JSON/HTML response (content-type={ct_label}, snippet={snippet!r})"
+
+    try:
+        decoded = json.loads(cleaned)
+    except (json.JSONDecodeError, ValueError) as err:
+        return None, f"invalid JSON: {err} (content-type={ct_label}, snippet={snippet!r})"
+
+    if not isinstance(decoded, (dict, list)):
+        return None, f"unexpected JSON payload type {type(decoded).__name__} (content-type={ct_label})"
+
+    return decoded, None
+
+
 def parse_appointments(
     raw_data: Any,
     aliases: dict[str, list[str]] | None = None,
@@ -963,11 +1000,11 @@ def parse_appointments(
 
     data: Any = raw_data
     if isinstance(raw_data, str):
-        try:
-            data = json.loads(raw_data)
-        except Exception as json_err:
-            _LOGGER.debug("Could not parse appointments as JSON string: %s", json_err)
+        decoded, decode_err = decode_appointments_payload(raw_data)
+        if decode_err or decoded is None:
+            _LOGGER.debug("Could not parse appointments as JSON string: %s", decode_err)
             return []
+        data = decoded
 
     items: list[Any] = []
     if isinstance(data, dict):
@@ -975,6 +1012,8 @@ def parse_appointments(
             items = data["result"]
         elif "appointments" in data and isinstance(data["appointments"], list):
             items = data["appointments"]
+        elif "success" in data and not data.get("success") and "title" not in data:
+            items = []
         else:
             items = [data]
     elif isinstance(data, list):
@@ -1397,12 +1436,31 @@ async def async_fetch_child_portal_data(
                 else:
                     url = parse.urljoin(api.base_url, "/api/ws_get_termine.php")
                     async with session.get(url) as resp:
+                        raw_ct = getattr(resp, "content_type", None)
+                        content_type = raw_ct if isinstance(raw_ct, str) else ""
+                        if not content_type:
+                            headers = getattr(resp, "headers", None)
+                            if headers is not None and hasattr(headers, "get"):
+                                header_ct = headers.get("Content-Type") or headers.get("content-type") or ""
+                                if isinstance(header_ct, str):
+                                    content_type = header_ct
+
+                        decode_err: str | None = None
                         if resp.status == 200:
-                            try:
-                                raw_apt_payload = await resp.json(content_type=None)
-                            except Exception:
-                                text_data = await resp.text()
-                                raw_apt_payload = json.loads(text_data)
+                            text_data = await resp.text()
+                            raw_apt_payload, decode_err = decode_appointments_payload(
+                                text_data,
+                                content_type=content_type,
+                                status=resp.status,
+                            )
+                        else:
+                            decode_err = f"HTTP {resp.status} (content-type={content_type or 'unknown'})"
+
+                        if decode_err:
+                            _LOGGER.debug(
+                                "Eltern-Portal appointments endpoint returned non-JSON/error response: %s",
+                                decode_err,
+                            )
 
                 if raw_apt_payload is None and getattr(match_student, "appointments", None):
                     raw_apt_payload = match_student.appointments
