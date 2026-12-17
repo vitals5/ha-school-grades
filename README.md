@@ -1,12 +1,12 @@
-# 🎓 Schulnoten & Stundenplan (inkl. Eltern-Portal Sync) - Home Assistant Integration (HACS)
+# 🎓 Schulnoten & Stundenplan (inkl. Eltern-Portal Sync) - Home Assistant Integration (Marketplace)
 
 <p align="center">
   <img src="custom_components/school_grades/brand/logo.png" alt="Schulnoten Logo" width="450">
 </p>
 
 <p align="center">
-  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=vitals5&repository=ha-school-grades&category=integration">
-    <img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.">
+  <a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=vitals5&repository=ha-school-grades&category=integration">
+    <img src="https://my.home-assistant.io/badges/marketplace_repository.svg" alt="Open your Home Assistant instance and open a repository in the Marketplace.">
   </a>
 </p>
 
@@ -78,26 +78,27 @@ Mit dem **integrierten Sidebar-Panel** (`/schulnoten`) verwaltest du Noten, Fäc
   - Vollständige Lokalisierung für alle unterstützten Ländernormen: **Deutsch 🇩🇪**, **Englisch 🇬🇧/🇺🇸**, **Französisch 🇫🇷**, **Italienisch 🇮🇹**, **Spanisch 🇪🇸**, **Niederländisch 🇳🇱**, **Polnisch 🇵🇱**, **Russisch 🇷🇺** und **Chinesisch 🇨🇳**.
   - Passt sich automatisch der eingestellten Home Assistant Sprache des Benutzers an (inkl. UI-Panel, Sensoren-Statusansagen und Dienste-Beschreibungen).
 
-### 📦 Installation über HACS
+### 📦 Installation über den Home Assistant Marketplace
+
+> 💡 Der **Home Assistant Marketplace** ist ab **Home Assistant 2026.11** direkt integriert und ersetzt HACS. Nutzer älterer Home-Assistant-Versionen können das Repository weiterhin wie gewohnt als benutzerdefiniertes Repository in HACS hinzufügen.
 
 #### 🚀 Option 1: 1-Klick Installation via My Home Assistant (Empfohlen)
 
-Klicke einfach auf den folgenden Button, um das Repository direkt in deiner Home Assistant Instanz in HACS zu öffnen und hinzuzufügen:
+Klicke einfach auf den folgenden Button, um das Repository direkt im **Marketplace** deiner Home Assistant Instanz zu öffnen und hinzuzufügen:
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=vitals5&repository=ha-school-grades&category=integration)
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=vitals5&repository=ha-school-grades&category=integration)
 
-#### 🛠️ Option 2: Manuelle Installation in HACS
+#### 🛠️ Option 2: Manuelle Installation im Marketplace
 
-1. Öffne **HACS** in deinem Home Assistant.
-2. Gehe auf **Integrationen** und klicke oben rechts auf das Dreipunkt-Menü `⋮` ➔ **Benutzerdefinierte Repositories** (*Custom repositories*).
-3. Gib die Repository-URL ein: `https://github.com/vitals5/ha-school-grades`
-4. Wähle als Typ / Kategorie: **Integration**.
-5. Klicke auf **Hinzufügen** (*Add*).
-6. Suche nach **Schulnoten**, klicke auf **Herunterladen** (*Download*) und starte Home Assistant anschließend neu.
+1. Gehe in Home Assistant zu **Einstellungen** ➔ **Marketplace**. *(Hinweis: Du musst als Administrator angemeldet sein.)*
+2. Klicke oben rechts auf **Über Link hinzufügen** (*Add from link*).
+3. Gib unter **GitHub-Link** (*GitHub link*) die Repository-URL ein: `https://github.com/vitals5/ha-school-grades` (oder `vitals5/ha-school-grades`).
+4. Klicke auf **Hinzufügen** (*Add*). *(Falls dein GitHub-Konto noch nicht verbunden ist, fordert dich der Marketplace dabei automatisch zur Verknüpfung auf. Falls nach dem **Typ** gefragt wird, wähle **Integration** und klicke erneut auf **Hinzufügen**.)*
+5. Öffne **Schulnoten (School Grades)** in der Liste, klicke auf **Installieren** (*Install*) und starte Home Assistant bei Aufforderung neu.
 
 ### ⚙️ Einrichtung
 
-Nach dem Neustart kannst du die Integration direkt über den folgenden Button hinzufügen:
+Nach der Installation (und ggf. einem Neustart) kannst du die Integration direkt über den folgenden Button hinzufügen:
 
 [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=school_grades)
 
@@ -397,26 +398,27 @@ With the **built-in Sidebar Panel** (`/schulnoten`), you can manage grades, subj
   - Complete native localization for all supported country standards: **German 🇩🇪**, **English 🇬🇧/🇺🇸**, **French 🇫🇷**, **Italian 🇮🇹**, **Spanish 🇪🇸**, **Dutch 🇳🇱**, **Polish 🇵🇱**, **Russian 🇷🇺**, and **Chinese 🇨🇳**.
   - Automatically adapts to the active Home Assistant user language (including UI panel, sensor TTS announcements, and service descriptions).
 
-### 📦 Installation via HACS
+### 📦 Installation via Home Assistant Marketplace
+
+> 💡 The **Home Assistant Marketplace** is built directly into **Home Assistant 2026.11+** and replaces HACS. Users on older Home Assistant versions can continue to add this repository as a custom repository in HACS.
 
 #### 🚀 Option 1: 1-Click Install via My Home Assistant (Recommended)
 
-Click the button below to directly open and add this repository inside HACS on your Home Assistant instance:
+Click the button below to directly open and add this repository in the **Marketplace** on your Home Assistant instance:
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=vitals5&repository=ha-school-grades&category=integration)
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=vitals5&repository=ha-school-grades&category=integration)
 
-#### 🛠️ Option 2: Manual Installation via HACS
+#### 🛠️ Option 2: Manual Installation in Marketplace
 
-1. Open **HACS** in your Home Assistant instance.
-2. Navigate to **Integrations** and click the three dots `⋮` in the top right corner ➔ **Custom repositories**.
-3. Enter the repository URL: `https://github.com/vitals5/ha-school-grades`
-4. Select category: **Integration**.
-5. Click **Add**.
-6. Search for **Schulnoten**, click **Download**, and restart Home Assistant.
+1. Navigate to **Settings** ➔ **Marketplace** in your Home Assistant instance. *(Note: Administrator access is required.)*
+2. In the upper-right corner, select **Add from link**.
+3. Under **GitHub link**, enter the repository URL: `https://github.com/vitals5/ha-school-grades` (or `vitals5/ha-school-grades`).
+4. Select **Add**. *(If you have not connected GitHub yet, the Marketplace will prompt you to connect it. If prompted for **Type**, select **Integration** and click **Add** again.)*
+5. Open **Schulnoten (School Grades)** from the list, select **Install**, and restart Home Assistant if prompted.
 
 ### ⚙️ Setup
 
-After restarting, you can add the integration with one click:
+After installation (and restarting if prompted), you can add the integration with one click:
 
 [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=school_grades)
 
