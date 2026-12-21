@@ -61,8 +61,8 @@ Mit dem **integrierten Sidebar-Panel** (`/schulnoten`) verwaltest du Noten, Fäc
   - Eintragen von Noten (1.0 bis 6.0) mit frei wählbarer Gewichtung (1-fach, 2-fach, 3-fach, 4-fach).
   - Automatische Errechnung des gewichteten Fachdurchschnitts sowie des Gesamtdurchschnitts.
   - Notenhistorie mit Datum, Bezeichnung (z. B. *1. Schulaufgabe*) und Löschoption.
-- ⚙️ **5-Tab Einstellungen-Modal (`⚙️ Allgemein`, `📘 Fächer verwalten`, `📅 Stundenplan YAML`, `🏫 Eltern-Portal` & `🔔 Benachrichtigungen`)**:
-  - **Allgemein**: Notenskala (🇩🇪, 🇦🇹, 🇨🇭, 🇫🇷, 🇮🇹, 🇪🇸, 🇳🇱, 🇵🇱, 🇬🇧, 🇺🇸, 🇷🇺, 🇨🇳), Eingabe der Klasse (z. B. `5a`), Kalender-Auswahl sowie Bereichs-Sichtbarkeiten.
+- ⚙️ **6-Tab Einstellungen-Modal (`⚙️ Allgemein`, `📘 Fächer verwalten`, `📅 Stundenplan YAML`, `🏫 Eltern-Portal`, `🔔 Benachrichtigungen` & `📱 App / PWA`)**:
+  - **Allgemein**: Notenskala (🇩🇪, 🇦🇹, 🇨🇭, 🇫🇷, 🇮🇹, 🇪🇸, 🇳🇱, 🇵🇱, 🇬🇧, 🇺🇸, 🇷🇺, 🇨🇳), Eingabe der Klasse (z. B. `5a`), Kalender-Auswahl, **Standard-Schüler auf diesem Gerät** sowie Bereichs-Sichtbarkeiten.
   - **Fächer verwalten**: Bequemes Anlegen neuer Schulfächer sowie Löschen bestehender Fächer.
   - **Stundenplan YAML**: Direkter YAML-Import/Export des Wochenstundenplans.
   - **Eltern-Portal**: Zugangsdaten (Schulkennung, Benutzername, Passwort), Kind-Verknüpfung, Synchronisations-Optionen (Klausuren, Vertretungen, Stundenplan, Info-Termine filtern), Fächer-Aliase bearbeiten, Geschwister-Zugangsdaten kopieren und Verbindungstest.
@@ -74,9 +74,23 @@ Mit dem **integrierten Sidebar-Panel** (`/schulnoten`) verwaltest du Noten, Fäc
     - **Intelligente Duplikatsvermeidung**: Benachrichtigungen werden nur für neue oder geänderte Einträge verschickt. Wird kein Empfänger erreicht (z. B. Tippfehler bei der Entity), bleiben die Einträge offen und werden beim nächsten Sync erneut versucht.
     - **Robustes Parsing**: Das Vertretungsplan-Tabellenlayout unterscheidet sich je Schule (mit/ohne Fach- oder Klassenspalte) – die Spalten werden anhand der Kopfzeile erkannt.
     - **Test-Benachrichtigung**: Sofortiger Funktionstest aller hinterlegten Empfänger direkt per Klick im Modal.
+  - **App / PWA**: Direkter Start- und Teilen-Link zur eigenständigen PWA (inkl. optional vorausgewähltem Schüler), Standard-Schüler pro Gerät sowie in der App: Verbindungsstatus, Installations-Button und Design-Auswahl (System / Dunkel / Hell).
 - 🌐 **Mehrsprachigkeit (Multi-Language i18n)**:
   - Vollständige Lokalisierung für alle unterstützten Ländernormen: **Deutsch 🇩🇪**, **Englisch 🇬🇧/🇺🇸**, **Französisch 🇫🇷**, **Italienisch 🇮🇹**, **Spanisch 🇪🇸**, **Niederländisch 🇳🇱**, **Polnisch 🇵🇱**, **Russisch 🇷🇺** und **Chinesisch 🇨🇳**.
   - Passt sich automatisch der eingestellten Home Assistant Sprache des Benutzers an (inkl. UI-Panel, Sensoren-Statusansagen und Dienste-Beschreibungen).
+
+### 📱 Standalone PWA (`https://schulnoten.vs-net.uk/`)
+
+Schulnoten kann wie [SchichtPlan](https://github.com/vitals5/schichtplan/) als eigenständige App (PWA) auf **iOS, iPadOS, Android und Windows** installiert werden – **separat neben einer bereits installierten Home Assistant PWA**:
+
+```text
+https://schulnoten.vs-net.uk/
+```
+
+- **Kein CORS-Setup & keine Access-Tokens:** Die gesamte Kommunikation läuft über Home Assistants natives WebSocket (`/api/websocket`). Die OAuth2-Anmeldung nutzt den integrierten Zero-Config-Proxy `/schulnoten-app/oauth/token` mit vorkonfiguriertem CORS ausschließlich für die offiziellen PWA-Origins.
+- **Standard-Schüler pro Gerät:** Jedes Gerät speichert lokal (`localStorage`), welcher Schüler beim Öffnen zuerst angezeigt wird – einstellbar unter **`⚙️ Einstellungen` → `📱 App / PWA`** oder **`⚙️ Allgemein`**. Ein Tab-Wechsel ändert diese Voreinstellung nicht.
+- **Personalisierter Start-Link:** Im Einstellungen-Tab **`📱 App / PWA`** lässt sich direkt ein Link wie `https://schulnoten.vs-net.uk/?ha=https%3A%2F%2Fdein-ha.example.com&child=Richard` öffnen, kopieren oder teilen. Der gewählte Schüler überlebt auch den OAuth-Login und wird auf dem Endgerät automatisch als Standard hinterlegt.
+- **Lokaler Fallback:** Dieselbe PWA ist zusätzlich direkt über deine Home Assistant Instanz unter `https://<dein-ha-host>/schulnoten-app/` erreichbar.
 
 ### 📦 Installation über den Home Assistant Marketplace
 
@@ -383,8 +397,8 @@ With the **built-in Sidebar Panel** (`/schulnoten`), you can manage grades, subj
   - Record grades (1.0 to 6.0) with configurable weights (1x, 2x, 3x, 4x).
   - Automatic calculation of weighted subject average and overall GPA.
   - Grade history with date, label (e.g., *1st Exam*), and deletion option.
-- ⚙️ **5-Tab Settings Modal (`⚙️ General`, `📘 Manage Subjects`, `📅 Timetable YAML`, `🏫 Eltern-Portal` & `🔔 Notifications`)**:
-  - **General**: Customize country-specific grading systems (🇩🇪, 🇦🇹, 🇨🇭, 🇫🇷, 🇮🇹, 🇪🇸, 🇳🇱, 🇵🇱, 🇬🇧, 🇺🇸, 🇷🇺, 🇨🇳), class level (e.g. `5a`), calendar selection, and section visibilities.
+- ⚙️ **6-Tab Settings Modal (`⚙️ General`, `📘 Manage Subjects`, `📅 Timetable YAML`, `🏫 Eltern-Portal`, `🔔 Notifications` & `📱 App / PWA`)**:
+  - **General**: Customize country-specific grading systems (🇩🇪, 🇦🇹, 🇨🇭, 🇫🇷, 🇮🇹, 🇪🇸, 🇳🇱, 🇵🇱, 🇬🇧, 🇺🇸, 🇷🇺, 🇨🇳), class level (e.g. `5a`), calendar selection, **default student on this device**, and section visibilities.
   - **Manage Subjects**: Easily add new subjects or delete existing ones.
   - **Timetable YAML**: Direct YAML import/export of weekly timetables.
   - **Eltern-Portal**: Credentials (school ID, username, password), student linking, sync toggles (exams, substitutions, timetable, exclude info events), subject aliases editor, copy sibling credentials, and connection test.
@@ -394,9 +408,23 @@ With the **built-in Sidebar Panel** (`/schulnoten`), you can manage grades, subj
     - Notification messages clearly display date, child name, affected lesson/period, subject, substitute teacher, room, and info notes.
     - **Smart Deduplication**: Only sends push alerts for new or modified substitution changes.
     - **Test Notification**: Send a test push notification to all configured recipients directly from the modal.
+  - **App / PWA**: Direct launch/share link for the standalone PWA (with optional pre-selected student), per-device default student, and inside the app: connection status, install button, and theme selector (System / Dark / Light).
 - 🌐 **Multi-Language Support (i18n)**:
   - Complete native localization for all supported country standards: **German 🇩🇪**, **English 🇬🇧/🇺🇸**, **French 🇫🇷**, **Italian 🇮🇹**, **Spanish 🇪🇸**, **Dutch 🇳🇱**, **Polish 🇵🇱**, **Russian 🇷🇺**, and **Chinese 🇨🇳**.
   - Automatically adapts to the active Home Assistant user language (including UI panel, sensor TTS announcements, and service descriptions).
+
+### 📱 Standalone PWA (`https://schulnoten.vs-net.uk/`)
+
+Just like [SchichtPlan](https://github.com/vitals5/schichtplan/), Schulnoten can be installed as a standalone app (PWA) on **iOS, iPadOS, Android, and Windows** — **separately alongside an already-installed Home Assistant PWA**:
+
+```text
+https://schulnoten.vs-net.uk/
+```
+
+- **No CORS setup & no access tokens:** All traffic uses Home Assistant's native WebSocket (`/api/websocket`). Regular OAuth2 sign-in exchanges and refreshes tokens through the built-in `/schulnoten-app/oauth/token` proxy with CORS pre-configured exclusively for the official PWA origins.
+- **Per-device default student:** Each device stores locally (`localStorage`) which student opens by default — configurable under **`⚙️ Settings` → `📱 App / PWA`** or **`⚙️ General`**. Switching tabs never overwrites this default.
+- **Personalized launch links:** From **`⚙️ Settings` → `📱 App / PWA`**, open, copy, or share links like `https://schulnoten.vs-net.uk/?ha=https%3A%2F%2Fyour-ha.example.com&child=Richard`. The chosen student survives the OAuth redirect and is automatically saved as the device default.
+- **Local fallback:** The same PWA is also served directly from your Home Assistant instance at `https://<your-ha-host>/schulnoten-app/`.
 
 ### 📦 Installation via Home Assistant Marketplace
 

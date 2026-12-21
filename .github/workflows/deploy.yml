@@ -1,0 +1,61 @@
+name: Build and Deploy PWA to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check JS syntax
+        run: |
+          node -c custom_components/school_grades/frontend/school-grades-panel.js
+          node --check custom_components/school_grades/frontend/pwa/ha-oauth.js
+          node --check custom_components/school_grades/frontend/pwa/ha-ws.js
+          node --check custom_components/school_grades/frontend/pwa/pwa-app.js
+          node --check custom_components/school_grades/frontend/pwa/sw.js
+
+      - name: Run PWA unit tests
+        run: node --test tests/test_pwa.mjs
+
+      - name: Assemble Pages artifact
+        run: |
+          rm -rf dist
+          mkdir -p dist
+          cp -r custom_components/school_grades/frontend/pwa/. dist/
+          cp custom_components/school_grades/frontend/school-grades-panel.js dist/school-grades-panel.js
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

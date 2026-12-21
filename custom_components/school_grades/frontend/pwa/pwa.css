@@ -1,0 +1,350 @@
+:root {
+  color-scheme: light dark;
+  --paper-font-body1_-_font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --primary-background-color: #f3f4f6;
+  --card-background-color: #ffffff;
+  --primary-text-color: #111827;
+  --secondary-text-color: #4b5563;
+  --divider-color: rgba(17, 24, 39, 0.14);
+  --primary-color: #2563eb;
+  --pwa-border: #e5e7eb;
+  --pwa-surface-muted: #f9fafb;
+  --pwa-danger-bg: #fef2f2;
+  --pwa-danger-border: #fecaca;
+  --pwa-danger-text: #991b1b;
+  --pwa-badge-bg: rgba(37, 99, 235, 0.12);
+  --pwa-badge-text: #1d4ed8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --primary-background-color: #111827;
+    --card-background-color: #1f2937;
+    --primary-text-color: #f3f4f6;
+    --secondary-text-color: #9ca3af;
+    --divider-color: rgba(255, 255, 255, 0.14);
+    --primary-color: #3b82f6;
+    --pwa-border: #374151;
+    --pwa-surface-muted: #111827;
+    --pwa-danger-bg: rgba(127, 29, 29, 0.35);
+    --pwa-danger-border: rgba(248, 113, 113, 0.45);
+    --pwa-danger-text: #fecaca;
+    --pwa-badge-bg: rgba(59, 130, 246, 0.2);
+    --pwa-badge-text: #93c5fd;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --primary-background-color: #111827;
+  --card-background-color: #1f2937;
+  --primary-text-color: #f3f4f6;
+  --secondary-text-color: #9ca3af;
+  --divider-color: rgba(255, 255, 255, 0.14);
+  --primary-color: #3b82f6;
+  --pwa-border: #374151;
+  --pwa-surface-muted: #111827;
+  --pwa-danger-bg: rgba(127, 29, 29, 0.35);
+  --pwa-danger-border: rgba(248, 113, 113, 0.45);
+  --pwa-danger-text: #fecaca;
+  --pwa-badge-bg: rgba(59, 130, 246, 0.2);
+  --pwa-badge-text: #93c5fd;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--primary-background-color);
+  color: var(--primary-text-color);
+  font-family: var(--paper-font-body1_-_font-family);
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.pwa-auth-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+.pwa-auth-card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--card-background-color);
+  border: 1px solid var(--pwa-border);
+  border-radius: 18px;
+  padding: 28px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+}
+
+.pwa-auth-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pwa-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pwa-brand img {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  display: block;
+}
+
+.pwa-brand h1 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.pwa-brand p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--secondary-text-color);
+}
+
+.pwa-lang-toggle {
+  display: inline-flex;
+  background: var(--pwa-surface-muted);
+  border: 1px solid var(--pwa-border);
+  border-radius: 8px;
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.pwa-lang-toggle button {
+  border: none;
+  background: transparent;
+  color: var(--secondary-text-color);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.pwa-lang-toggle button.active {
+  background: var(--card-background-color);
+  color: var(--primary-text-color);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.pwa-auth-desc {
+  margin: 18px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--secondary-text-color);
+}
+
+.pwa-default-child-pill {
+  margin-top: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--pwa-badge-bg);
+  color: var(--pwa-badge-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pwa-form {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pwa-field label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--secondary-text-color);
+}
+
+.pwa-field input {
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--pwa-border);
+  background: var(--pwa-surface-muted);
+  color: var(--primary-text-color);
+  font-size: 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  outline: none;
+}
+
+.pwa-field input:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+}
+
+.pwa-hint {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--secondary-text-color);
+}
+
+.pwa-error-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--pwa-danger-border);
+  background: var(--pwa-danger-bg);
+  color: var(--pwa-danger-text);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.pwa-btn-primary {
+  width: 100%;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 11px;
+  background: var(--primary-color);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: opacity 0.15s ease, filter 0.15s ease;
+}
+
+.pwa-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.pwa-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.pwa-btn-secondary {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--pwa-border);
+  border-radius: 10px;
+  background: var(--pwa-surface-muted);
+  color: var(--primary-text-color);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.pwa-btn-secondary:hover {
+  border-color: var(--primary-color);
+}
+
+.pwa-install-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pwa-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--secondary-text-color);
+}
+
+.pwa-install-section p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.pwa-loading-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: var(--secondary-text-color);
+  font-size: 14px;
+}
+
+.pwa-spinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid var(--divider-color);
+  border-top-color: var(--primary-color);
+  border-radius: 50%;
+  animation: pwa-spin 0.8s linear infinite;
+}
+
+.pwa-reconnect-banner {
+  position: sticky;
+  top: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: rgba(245, 158, 11, 0.92);
+  color: #111827;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.pwa-reconnect-banner button {
+  border: none;
+  border-radius: 6px;
+  background: #111827;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+school-grades-panel {
+  display: block;
+  min-height: 100vh;
+}
+
+@keyframes pwa-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

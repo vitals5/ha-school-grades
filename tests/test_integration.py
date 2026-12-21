@@ -2689,6 +2689,255 @@ class TestRecorderAttributesAndDefensivePortalJson(unittest.TestCase):
         asyncio.run(run_cases())
 
 
+class TestPwaViewsAndCorsProxy(unittest.TestCase):
+    """Tests for standalone PWA routes, manifest, icons, OAuth CORS proxy, and JS unit tests."""
+
+    def _load_pwa_module(self):
+        import types
+        from unittest.mock import patch
+
+        aiohttp_mod = types.ModuleType("aiohttp")
+        web_mod = types.ModuleType("aiohttp.web")
+
+        class _FakeResponse:
+            def __init__(self, status=200, text="", body=None, headers=None):
+                self.status = status
+                self.text = text
+                self.body = body
+                self.headers = dict(headers or {})
+
+        class _FakeHTTPFound(Exception):
+            def __init__(self, location):
+                self.location = location
+                self.headers = {}
+
+        class _FakeHTTPBadRequest(Exception):
+            def __init__(self, text=""):
+                self.text = text
+                self.headers = {}
+
+        web_mod.Response = _FakeResponse
+        web_mod.StreamResponse = _FakeResponse
+        web_mod.HTTPFound = _FakeHTTPFound
+        web_mod.HTTPException = Exception
+        web_mod.Request = object
+        web_mod.Application = object
+        web_mod.UrlDispatcher = object
+        aiohttp_mod.web = web_mod
+
+        ha_mod = types.ModuleType("homeassistant")
+        ha_components = types.ModuleType("homeassistant.components")
+        ha_http = types.ModuleType("homeassistant.components.http")
+        ha_core = types.ModuleType("homeassistant.core")
+        ha_helpers = types.ModuleType("homeassistant.helpers")
+        ha_helpers_http = types.ModuleType("homeassistant.helpers.http")
+
+        class _FakeHomeAssistantView:
+            url = ""
+            name = ""
+            requires_auth = True
+
+        ha_http.HomeAssistantView = _FakeHomeAssistantView
+        ha_core.HomeAssistant = object
+        ha_helpers_http.request_handler_factory = lambda hass, view, handler: handler
+
+        stubs = {
+            "aiohttp": aiohttp_mod,
+            "aiohttp.web": web_mod,
+            "homeassistant": ha_mod,
+            "homeassistant.components": ha_components,
+            "homeassistant.components.http": ha_http,
+            "homeassistant.core": ha_core,
+            "homeassistant.helpers": ha_helpers,
+            "homeassistant.helpers.http": ha_helpers_http,
+        }
+        if "custom_components" not in sys.modules:
+            cc_pkg = types.ModuleType("custom_components")
+            cc_pkg.__path__ = [str(project_root / "custom_components")]
+            stubs["custom_components"] = cc_pkg
+        if "custom_components.school_grades" not in sys.modules:
+            sg_pkg = types.ModuleType("custom_components.school_grades")
+            sg_pkg.__path__ = [str(project_root / "custom_components" / "school_grades")]
+            stubs["custom_components.school_grades"] = sg_pkg
+
+        with patch.dict(sys.modules, stubs):
+            spec = importlib.util.spec_from_file_location(
+                "custom_components.school_grades.pwa",
+                project_root / "custom_components" / "school_grades" / "pwa.py",
+            )
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+        return mod, web_mod
+
+    def test_resolve_pwa_asset_and_traversal_protection(self):
+        pwa_mod, _ = self._load_pwa_module()
+        frontend_dir = project_root / "custom_components" / "school_grades" / "frontend"
+        pwa_dir = frontend_dir / "pwa"
+
+        idx = pwa_mod.resolve_pwa_asset(frontend_dir, pwa_dir, "index.html")
+        self.assertIsNotNone(idx)
+        self.assertEqual(idx[0].name, "index.html")
+        self.assertEqual(idx[2], "no-cache")
+
+        sw = pwa_mod.resolve_pwa_asset(frontend_dir, pwa_dir, "sw.js")
+        self.assertIsNotNone(sw)
+        self.assertEqual(sw[3].get("Service-Worker-Allowed"), "/schulnoten-app/")
+
+        panel = pwa_mod.resolve_pwa_asset(frontend_dir, pwa_dir, "school-grades-panel.js")
+        self.assertIsNotNone(panel)
+        self.assertEqual(panel[0], (frontend_dir / "school-grades-panel.js").resolve())
+
+        for bad_path in ("", "/etc/passwd", "\\windows\\win.ini", "../school-grades-panel.js", "a\x00b", "missing.js"):
+            self.assertIsNone(pwa_mod.resolve_pwa_asset(frontend_dir, pwa_dir, bad_path))
+
+    def test_manifests_and_icon_dimensions(self):
+        import struct
+
+        pwa_mod, _ = self._load_pwa_module()
+        same_origin = json.loads(pwa_mod.build_same_origin_manifest().decode("utf-8"))
+        self.assertEqual(same_origin["id"], "/schulnoten-app/")
+        self.assertEqual(same_origin["start_url"], "/schulnoten-app/")
+        self.assertEqual(same_origin["scope"], "/schulnoten-app/")
+        self.assertEqual(same_origin["display"], "standalone")
+
+        pwa_dir = project_root / "custom_components" / "school_grades" / "frontend" / "pwa"
+        hosted = json.loads((pwa_dir / "manifest.webmanifest").read_text(encoding="utf-8"))
+        self.assertEqual(hosted["id"], "/")
+        self.assertEqual(hosted["start_url"], "/")
+        self.assertEqual(hosted["scope"], "/")
+
+        for fname, expected in (
+            ("pwa-192x192.png", (192, 192)),
+            ("pwa-512x512.png", (512, 512)),
+            ("apple-touch-icon.png", (180, 180)),
+        ):
+            data = (pwa_dir / fname).read_bytes()
+            self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+            dims = struct.unpack(">II", data[16:24])
+            self.assertEqual(dims, expected, f"Unexpected dimensions for {fname}: {dims}")
+
+    def test_oauth_cors_proxy_register_options_and_post(self):
+        import asyncio
+        import types
+        from unittest.mock import patch
+
+        pwa_mod, web_mod = self._load_pwa_module()
+
+        class _FakeReq:
+            def __init__(self, headers=None, scheme="https", host="ha.example.com", form=None, app=None):
+                self.headers = dict(headers or {})
+                self.scheme = scheme
+                self.host = host
+                self._form = dict(form or {})
+                self.app = app
+
+            async def post(self):
+                return self._form
+
+        # Origin allowlist checks
+        self.assertEqual(
+            pwa_mod.resolve_allowed_cors_origin(_FakeReq(headers={"Origin": "https://schulnoten.vs-net.uk"})),
+            "https://schulnoten.vs-net.uk",
+        )
+        self.assertEqual(
+            pwa_mod.resolve_allowed_cors_origin(_FakeReq(headers={"Origin": "https://vitals5.github.io"})),
+            "https://vitals5.github.io",
+        )
+        self.assertEqual(
+            pwa_mod.resolve_allowed_cors_origin(_FakeReq(headers={"Origin": "https://ha.example.com"})),
+            "https://ha.example.com",
+        )
+        self.assertEqual(pwa_mod.resolve_allowed_cors_origin(_FakeReq(headers={})), "")
+        self.assertIsNone(
+            pwa_mod.resolve_allowed_cors_origin(_FakeReq(headers={"Origin": "https://evil.example.com"}))
+        )
+
+        # Direct register() adds POST & OPTIONS without calling allow_cors
+        view = pwa_mod.SchoolGradesOAuthTokenView()
+        added_routes = []
+
+        class _FakeRouter:
+            def add_route(self, method, url, handler):
+                added_routes.append((method, url, handler))
+                return (method, url)
+
+        ha_helpers_http = types.ModuleType("homeassistant.helpers.http")
+        ha_helpers_http.request_handler_factory = lambda hass, v, h: h
+        with patch.dict(sys.modules, {"homeassistant.helpers.http": ha_helpers_http}):
+            routes = view.register(object(), object(), _FakeRouter())
+        self.assertEqual(len(routes), 2)
+        self.assertEqual({r[0] for r in added_routes}, {"post", "options"})
+        self.assertTrue(all(r[1] == "/schulnoten-app/oauth/token" for r in added_routes))
+
+        async def run_http():
+            # OPTIONS allowed vs denied
+            opt_ok = await view.options(_FakeReq(headers={"Origin": "https://schulnoten.vs-net.uk"}))
+            self.assertEqual(opt_ok.status, 204)
+            self.assertEqual(opt_ok.headers["Access-Control-Allow-Origin"], "https://schulnoten.vs-net.uk")
+            self.assertIn("Origin", opt_ok.headers["Vary"])
+
+            opt_bad = await view.options(_FakeReq(headers={"Origin": "https://evil.example.com"}))
+            self.assertEqual(opt_bad.status, 403)
+
+            # POST rejects unsupported grant_type
+            post_bad_grant = await view.post(
+                _FakeReq(
+                    headers={"Origin": "https://schulnoten.vs-net.uk"},
+                    form={"grant_type": "password"},
+                )
+            )
+            self.assertEqual(post_bad_grant.status, 400)
+            self.assertEqual(post_bad_grant.headers["Access-Control-Allow-Origin"], "https://schulnoten.vs-net.uk")
+
+            # POST rejects mismatched client_id for official PWA origins
+            post_bad_client = await view.post(
+                _FakeReq(
+                    headers={"Origin": "https://schulnoten.vs-net.uk"},
+                    form={"grant_type": "authorization_code", "client_id": "https://evil.example.com/"},
+                )
+            )
+            self.assertEqual(post_bad_client.status, 403)
+
+            # POST delegates valid request to HA's /auth/token handler and attaches CORS headers
+            async def fake_token_handler(req):
+                return web_mod.Response(status=200, text='{"access_token":"ok"}')
+
+            class _FakeRoute:
+                method = "POST"
+                handler = staticmethod(fake_token_handler)
+
+            class _AppRouter:
+                def get(self, name):
+                    return [_FakeRoute()] if name == "api:auth:token" else None
+
+            fake_app = types.SimpleNamespace(router=_AppRouter())
+            post_ok = await view.post(
+                _FakeReq(
+                    headers={"Origin": "https://schulnoten.vs-net.uk"},
+                    form={
+                        "grant_type": "authorization_code",
+                        "client_id": "https://schulnoten.vs-net.uk/",
+                        "code": "abc",
+                    },
+                    app=fake_app,
+                )
+            )
+            self.assertEqual(post_ok.status, 200)
+            self.assertEqual(post_ok.headers["Access-Control-Allow-Origin"], "https://schulnoten.vs-net.uk")
+
+        asyncio.run(run_http())
+
+    def test_pwa_js_unit_tests(self):
+        import subprocess
+
+        proc = subprocess.run(
+            ["node", "--test", str(project_root / "tests" / "test_pwa.mjs")],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 0, f"node --test failed:\n{proc.stdout}\n{proc.stderr}")
+
+
 def validate_json_yaml_files():
     json_files = list(project_root.glob("**/*.json"))
     for jf in json_files:

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
+from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
@@ -94,6 +95,7 @@ from .portal import (
     parse_appointments,
     parse_subject_aliases_yaml,
 )
+from .pwa import async_register_pwa_views
 from .storage import SchoolGradesStorage
 
 _LOGGER = logging.getLogger(__name__)
@@ -363,7 +365,9 @@ async def _async_setup_frontend(hass: HomeAssistant) -> None:
     else:
         hass.http.register_static_path(URL_BASE, FRONTEND_DIR, cache_headers=False)
 
-    version_str = "1.2.22"
+    async_register_pwa_views(hass, Path(FRONTEND_DIR))
+
+    version_str = "1.3.0"
     try:
         js_file = os.path.join(FRONTEND_DIR, "school-grades-panel.js")
         if os.path.exists(js_file):

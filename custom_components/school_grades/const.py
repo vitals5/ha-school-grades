@@ -260,5 +260,14 @@ DEFAULT_SUBJECT_ALIASES: dict[str, list[str]] = {
     "Natur und Technik": ["NuT", "NTG", "NuTB", "NuTP", "NuT_B", "NuT_NW", "NuT_NWw", "NuT_NWm"],
 }
 
+# Standalone PWA & zero-config OAuth2 CORS proxy
+PWA_URL_PATH = "/schulnoten-app"
+PWA_OAUTH_TOKEN_PATH = f"{PWA_URL_PATH}/oauth/token"
+OFFICIAL_PWA_URL = "https://schulnoten.vs-net.uk/"
+OFFICIAL_PWA_ORIGINS: tuple[str, ...] = (
+    "https://schulnoten.vs-net.uk",
+    "https://vitals5.github.io",
+)
+
 
 

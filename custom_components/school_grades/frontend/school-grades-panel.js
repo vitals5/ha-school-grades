@@ -405,6 +405,37 @@ const I18N = {
     notify_test_sending: "Sende Test-Nachricht...",
     notify_test_success: "✅ Test-Benachrichtigung an {count} Empfänger gesendet!",
     notify_test_failed: "❌ Fehler beim Senden: {error}",
+    settings_tab_pwa: "📱 App / PWA",
+    default_child_label: "Standard-Schüler auf diesem Gerät",
+    default_child_auto: "Automatisch (erster Schüler)",
+    default_child_help: "Wird beim Öffnen auf diesem Gerät (Browser / installierte App) automatisch zuerst angezeigt. Tab-Wechsel ändern diese Einstellung nicht.",
+    default_child_saved: "✅ Standard-Schüler auf diesem Gerät gespeichert.",
+    pwa_panel_card_title: "Als eigenständige App (PWA) installieren",
+    pwa_panel_card_desc: "Öffne den Link auf Handy, Tablet oder PC, um Schulnoten separat neben Home Assistant als App zu installieren – ohne Access-Token und ohne CORS-Konfiguration.",
+    pwa_link_child_label: "Schüler im Link vorauswählen",
+    pwa_link_child_none: "Keiner (Gerät entscheidet)",
+    pwa_open_btn: "Im Browser öffnen",
+    pwa_copy_btn: "Link kopieren",
+    pwa_copied: "✅ Link kopiert!",
+    pwa_copy_failed: "❌ Kopieren fehlgeschlagen.",
+    pwa_share_btn: "Teilen",
+    pwa_install_steps: "iPhone/iPad (Safari): Teilen → „Zum Home-Bildschirm“. Android (Chrome) / Windows (Edge/Chrome): „App installieren“.",
+    pwa_local_fallback: "Lokaler Fallback (gleiche Domain: /schulnoten-app/)",
+    pwa_using_external_url: "ℹ️ Verwendet die konfigurierte externe HTTPS-URL deiner Home Assistant Instanz.",
+    pwa_companion_hint: "ℹ️ In der Home Assistant Companion App bitte den Link im normalen Browser (Safari / Chrome) öffnen, um die eigenständige App zu installieren.",
+    pwa_https_required: "⚠️ Für die PWA-Installation wird eine HTTPS-Adresse benötigt (oder localhost).",
+    pwa_connected_title: "Mit Home Assistant verbunden",
+    pwa_reconnect_btn: "Neu verbinden",
+    pwa_logout_btn: "Abmelden",
+    pwa_install_card_title: "App-Installation",
+    pwa_running_standalone: "Als eigenständige App installiert",
+    pwa_install_btn: "Als App installieren",
+    pwa_install_ios_hint: "iPhone / iPad (Safari): Tippe auf „Teilen“ → „Zum Home-Bildschirm“.",
+    pwa_install_generic_hint: "Im Browser-Menü „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.",
+    pwa_theme_title: "Erscheinungsbild (App)",
+    pwa_theme_auto: "System",
+    pwa_theme_dark: "Dunkel",
+    pwa_theme_light: "Hell",
     portal_title: "Eltern-Portal (eltern-portal.org)",
     portal_desc: "Verknüpfe dieses Profil mit dem Eltern-Portal, um Stundenplan, Vertretungsplan, Termine und Klausuren automatisch abzugleichen.",
     portal_enable: "Eltern-Portal Synchronisierung aktivieren",
@@ -617,6 +648,37 @@ const I18N = {
     notify_test_sending: "Sending test notification...",
     notify_test_success: "✅ Test notification sent to {count} recipient(s)!",
     notify_test_failed: "❌ Failed to send: {error}",
+    settings_tab_pwa: "📱 App / PWA",
+    default_child_label: "Default student on this device",
+    default_child_auto: "Automatic (first student)",
+    default_child_help: "Automatically selected when opening on this device (browser or installed app). Switching tabs does not overwrite this setting.",
+    default_child_saved: "✅ Default student saved on this device.",
+    pwa_panel_card_title: "Install as standalone app (PWA)",
+    pwa_panel_card_desc: "Open this link on phone, tablet, or desktop to install Schulnoten separately alongside Home Assistant — no access token or CORS setup required.",
+    pwa_link_child_label: "Pre-select student in link",
+    pwa_link_child_none: "None (device decides)",
+    pwa_open_btn: "Open in browser",
+    pwa_copy_btn: "Copy link",
+    pwa_copied: "✅ Link copied!",
+    pwa_copy_failed: "❌ Copy failed.",
+    pwa_share_btn: "Share",
+    pwa_install_steps: "iPhone/iPad (Safari): Share → “Add to Home Screen”. Android (Chrome) / Windows (Edge/Chrome): “Install app”.",
+    pwa_local_fallback: "Local fallback (same origin: /schulnoten-app/)",
+    pwa_using_external_url: "ℹ️ Using your Home Assistant instance's configured external HTTPS URL.",
+    pwa_companion_hint: "ℹ️ Inside the Home Assistant Companion App, open the link in your regular browser (Safari / Chrome) to install the standalone app.",
+    pwa_https_required: "⚠️ Installing a PWA requires HTTPS (or localhost).",
+    pwa_connected_title: "Connected to Home Assistant",
+    pwa_reconnect_btn: "Reconnect",
+    pwa_logout_btn: "Sign out",
+    pwa_install_card_title: "App installation",
+    pwa_running_standalone: "Installed as standalone app",
+    pwa_install_btn: "Install app",
+    pwa_install_ios_hint: "iPhone / iPad (Safari): Tap “Share” → “Add to Home Screen”.",
+    pwa_install_generic_hint: "Use your browser menu to choose “Install app” or “Add to Home screen”.",
+    pwa_theme_title: "Appearance (App)",
+    pwa_theme_auto: "System",
+    pwa_theme_dark: "Dark",
+    pwa_theme_light: "Light",
     portal_title: "Parents Portal (eltern-portal.org)",
     portal_desc: "Link this child profile with Eltern-Portal (eltern-portal.org) to sync timetable, substitutions, and exams.",
     portal_enable: "Enable Eltern-Portal sync",
@@ -1695,6 +1757,118 @@ class SchoolGradesPanel extends HTMLElement {
     this._portalFormSchool = undefined;
     this._portalFormUsername = undefined;
     this._portalSelectedStudentId = null;
+    this._pwaBridge = null;
+    this._urlChildApplied = false;
+    this._pwaFeedback = null;
+    this._pwaLinkChild = undefined;
+  }
+
+  set pwaBridge(bridge) {
+    this._pwaBridge = bridge || null;
+    if (this._hass) {
+      this.render();
+    }
+  }
+
+  _getDefaultChild() {
+    try {
+      if (typeof localStorage === 'undefined') return '';
+      return String(localStorage.getItem('school_grades_default_child_v1') || '').trim();
+    } catch {
+      return '';
+    }
+  }
+
+  _setDefaultChild(name) {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      const clean = String(name || '').trim();
+      if (clean) {
+        localStorage.setItem('school_grades_default_child_v1', clean);
+      } else {
+        localStorage.removeItem('school_grades_default_child_v1');
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  _getUrlChildParam() {
+    try {
+      if (typeof window === 'undefined' || !window.location) return '';
+      return String(new URLSearchParams(window.location.search || '').get('child') || '').trim();
+    } catch {
+      return '';
+    }
+  }
+
+  _isSecureOrigin(origin) {
+    if (!origin) return false;
+    return /^https:\/\//i.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(origin);
+  }
+
+  _resolvePwaUrls(childName = '') {
+    const currentOrigin = (typeof window !== 'undefined' && window.location && window.location.origin)
+      ? String(window.location.origin).replace(/\/+$/, '')
+      : '';
+    const externalRaw = (this._hass && this._hass.config && this._hass.config.external_url)
+      ? String(this._hass.config.external_url).replace(/\/+$/, '')
+      : '';
+    let haOrigin = currentOrigin;
+    let isHttps = this._isSecureOrigin(currentOrigin);
+    let usedExternalUrl = false;
+    if (!isHttps && this._isSecureOrigin(externalRaw)) {
+      haOrigin = externalRaw;
+      isHttps = true;
+      usedExternalUrl = true;
+    }
+    const cleanChild = String(childName || '').trim();
+    const hostedParams = [];
+    if (haOrigin) hostedParams.push(`ha=${encodeURIComponent(haOrigin)}`);
+    if (cleanChild) hostedParams.push(`child=${encodeURIComponent(cleanChild)}`);
+    const hostedUrl = hostedParams.length > 0
+      ? `https://schulnoten.vs-net.uk/?${hostedParams.join('&')}`
+      : 'https://schulnoten.vs-net.uk/';
+    const localQs = cleanChild ? `?child=${encodeURIComponent(cleanChild)}` : '';
+    const localUrl = haOrigin ? `${haOrigin}/schulnoten-app/${localQs}` : `/schulnoten-app/${localQs}`;
+    return { hostedUrl, localUrl, haOrigin, isHttps, usedExternalUrl };
+  }
+
+  _isInCompanionApp() {
+    try {
+      const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+      return /Home Assistant/i.test(ua);
+    } catch {
+      return false;
+    }
+  }
+
+  async _copyTextToClipboard(text) {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // fallback for embedded iframes
+    }
+    try {
+      if (typeof document !== 'undefined' && document.createElement && document.body) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = typeof document.execCommand === 'function' ? document.execCommand('copy') : false;
+        document.body.removeChild(ta);
+        return Boolean(ok);
+      }
+    } catch {
+      // ignore
+    }
+    return false;
   }
 
   set hass(hass) {
@@ -2138,7 +2312,43 @@ class SchoolGradesPanel extends HTMLElement {
             rawEvents = wsRes;
           }
         } catch (err1) {
-          // 2. Try REST API
+          // continue to pure-WS service fallback
+        }
+
+        // 2. Try pure-WebSocket calendar.get_events service (avoids cross-origin REST/CORS in PWA)
+        if (rawEvents.length === 0) {
+          try {
+            const svcRes = await this._hass.callWS({
+              type: 'call_service',
+              domain: 'calendar',
+              service: 'get_events',
+              target: { entity_id: calEntity },
+              service_data: {
+                start_date_time: startIso,
+                end_date_time: endIso,
+              },
+              return_response: true,
+            });
+            const svcEvents = svcRes && svcRes.response && svcRes.response[calEntity] && svcRes.response[calEntity].events;
+            if (Array.isArray(svcEvents)) {
+              rawEvents = svcEvents;
+              if (childData.upcomingEvents && Array.isArray(childData.upcomingEvents)) {
+                rawEvents = rawEvents.map(evt => {
+                  if (evt && (evt.uid || evt.id || evt.event_id)) return evt;
+                  const match = childData.upcomingEvents.find(u =>
+                    u && u.summary === evt.summary && String(u.start || '').slice(0, 10) === String(evt.start || '').slice(0, 10)
+                  );
+                  return match && match.uid ? { ...evt, uid: match.uid } : evt;
+                });
+              }
+            }
+          } catch (errWsSvc) {
+            // continue to REST API fallback if available
+          }
+        }
+
+        // 3. Try REST API only when callApi exists (HA panel; omitted in standalone cross-origin PWA)
+        if (rawEvents.length === 0 && typeof this._hass.callApi === 'function') {
           try {
             const apiRes = await this._hass.callApi(
               'GET',
@@ -3105,6 +3315,7 @@ Natur und Technik:
         <div class="container">
           <header class="header">
             <div class="header-left">
+              ${!(this._pwaBridge && this._pwaBridge.isStandalonePwa) ? `
               <button class="menu-btn" id="menu-toggle-btn" aria-label="${this._t('menu_toggle')}" title="${this._t('menu_toggle')}">
                 <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="3" y1="6" x2="21" y2="6"></line>
@@ -3118,6 +3329,7 @@ Natur und Technik:
                   <polyline points="12 19 5 12 12 5"></polyline>
                 </svg>
               </button>
+              ` : ''}
               <div class="title-section">
                 <h1>${this._t('panel_title')}</h1>
               </div>
@@ -3134,8 +3346,28 @@ Natur und Technik:
       return;
     }
 
+    if (!this._urlChildApplied) {
+      const urlChild = this._getUrlChildParam();
+      if (urlChild) {
+        const matchedUrl = childNames.find(n => n.toLowerCase() === urlChild.toLowerCase());
+        if (matchedUrl) {
+          this._selectedChild = matchedUrl;
+          if (!this._getDefaultChild()) {
+            this._setDefaultChild(matchedUrl);
+          }
+          this._urlChildApplied = true;
+        }
+      } else {
+        this._urlChildApplied = true;
+      }
+    }
+
     if (!this._selectedChild || !data[this._selectedChild]) {
-      this._selectedChild = childNames[0];
+      const defaultChild = this._getDefaultChild();
+      const matchedDefault = defaultChild
+        ? childNames.find(n => n.toLowerCase() === defaultChild.toLowerCase())
+        : null;
+      this._selectedChild = matchedDefault || childNames[0];
     }
 
     const currentChild = data[this._selectedChild];
@@ -3176,6 +3408,7 @@ Natur und Technik:
         <!-- Header & Child Selector (Without Subtitle, Without Flag, With Grade Level) -->
         <header class="header">
           <div class="header-left">
+            ${!(this._pwaBridge && this._pwaBridge.isStandalonePwa) ? `
             <button class="menu-btn" id="menu-toggle-btn" aria-label="${this._t('menu_toggle')}" title="${this._t('menu_toggle')}">
               <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="3" y1="6" x2="21" y2="6"></line>
@@ -3189,6 +3422,7 @@ Natur und Technik:
                 <polyline points="12 19 5 12 12 5"></polyline>
               </svg>
             </button>
+            ` : ''}
             <div class="title-section">
               <h1>${this._t('panel_title')}</h1>
             </div>
@@ -3860,6 +4094,9 @@ Natur und Technik:
               <button type="button" class="modal-tab-btn ${this._settingsTab === 'notifications' ? 'active' : ''}" id="settings-tab-btn-notifications" style="padding: 8px 14px; border-radius: 8px; border: 1px solid ${this._settingsTab === 'notifications' ? 'var(--primary-color, #3b82f6)' : 'var(--divider-color, rgba(255,255,255,0.1))'}; background: ${this._settingsTab === 'notifications' ? 'rgba(59,130,246,0.25)' : 'rgba(255,255,255,0.05)'}; color: var(--primary-text-color, #fff); cursor: pointer; font-weight: 600; font-size: 13px; transition: all 0.2s;">
                 ${this._t('settings_tab_notifications')}
               </button>
+              <button type="button" class="modal-tab-btn ${this._settingsTab === 'pwa' ? 'active' : ''}" id="settings-tab-btn-pwa" style="padding: 8px 14px; border-radius: 8px; border: 1px solid ${this._settingsTab === 'pwa' ? 'var(--primary-color, #3b82f6)' : 'var(--divider-color, rgba(255,255,255,0.1))'}; background: ${this._settingsTab === 'pwa' ? 'rgba(59,130,246,0.25)' : 'rgba(255,255,255,0.05)'}; color: var(--primary-text-color, #fff); cursor: pointer; font-weight: 600; font-size: 13px; transition: all 0.2s;">
+                ${this._t('settings_tab_pwa')}
+              </button>
             </div>
 
             <div class="settings-modal-body">
@@ -3892,6 +4129,19 @@ Natur und Technik:
                       </option>
                     `).join('')}
                   </select>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 16px;">
+                  <label style="display: block; margin-bottom: 6px; font-weight: 500;">👤 ${this._t('default_child_label')}</label>
+                  <select id="settings-default-child-select" style="width: 100%; padding: 10px 12px; border-radius: 8px; background: var(--card-background-color, rgba(0,0,0,0.25)); color: var(--primary-text-color, #fff); border: 1px solid var(--divider-color, rgba(255,255,255,0.15)); font-size: 13px; cursor: pointer;">
+                    <option value="">${this._t('default_child_auto')}</option>
+                    ${childNames.map(n => `
+                      <option value="${this._escapeHtml(n)}" ${this._getDefaultChild().toLowerCase() === n.toLowerCase() ? 'selected' : ''}>
+                        👤 ${this._escapeHtml(n)}
+                      </option>
+                    `).join('')}
+                  </select>
+                  <p style="margin: 6px 0 0; font-size: 11px; color: var(--secondary-text-color, rgba(255,255,255,0.65));">${this._t('default_child_help')}</p>
                 </div>
 
                 <hr style="margin: 16px 0; border: none; border-top: 1px solid var(--divider-color, rgba(255,255,255,0.1));">
@@ -4260,7 +4510,151 @@ Natur und Technik:
                   </div>
                 </form>
               </div>
-            ` : `
+            ` : this._settingsTab === 'pwa' ? (() => {
+                const defaultChild = this._getDefaultChild();
+                const linkChild = this._pwaLinkChild !== undefined ? this._pwaLinkChild : (this._selectedChild || '');
+                const pwaUrls = this._resolvePwaUrls(linkChild);
+                const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+                const inCompanion = this._isInCompanionApp();
+                const bridge = this._pwaBridge;
+                const activeTheme = (bridge && typeof bridge.getTheme === 'function') ? bridge.getTheme() : 'auto';
+                const canPrompt = Boolean(bridge && typeof bridge.canPromptInstall === 'function' && bridge.canPromptInstall());
+                const isStand = Boolean(bridge && typeof bridge.isStandalone === 'function' && bridge.isStandalone());
+                const isIosDev = Boolean(bridge && typeof bridge.isIos === 'function' && bridge.isIos());
+
+                return `
+              <!-- App / PWA Tab in Settings -->
+              <div class="settings-pwa-tab" style="display: flex; flex-direction: column; gap: 14px;">
+                <div style="padding: 14px; border-radius: 10px; border: 1px solid var(--divider-color, rgba(255,255,255,0.12)); background: rgba(255,255,255,0.04);">
+                  <label style="display: block; margin-bottom: 6px; font-weight: 600; font-size: 13px;">👤 ${this._t('default_child_label')}</label>
+                  <select id="settings-pwa-default-child-select" style="width: 100%; padding: 10px 12px; border-radius: 8px; background: var(--card-background-color, rgba(0,0,0,0.25)); color: var(--primary-text-color, #fff); border: 1px solid var(--divider-color, rgba(255,255,255,0.15)); font-size: 13px; cursor: pointer;">
+                    <option value="">${this._t('default_child_auto')}</option>
+                    ${childNames.map(n => `
+                      <option value="${this._escapeHtml(n)}" ${defaultChild.toLowerCase() === n.toLowerCase() ? 'selected' : ''}>
+                        👤 ${this._escapeHtml(n)}
+                      </option>
+                    `).join('')}
+                  </select>
+                  <p style="margin: 6px 0 0; font-size: 11.5px; color: var(--secondary-text-color, rgba(255,255,255,0.65));">${this._t('default_child_help')}</p>
+                  ${this._pwaFeedback && this._pwaFeedback.target === 'default_child' ? `
+                    <div style="margin-top: 8px; font-size: 12px; padding: 6px 10px; border-radius: 6px; background: rgba(34,197,94,0.2); color: #86efac; border: 1px solid rgba(34,197,94,0.4);">
+                      ${this._escapeHtml(this._pwaFeedback.text)}
+                    </div>
+                  ` : ''}
+                </div>
+
+                ${!bridge ? `
+                  <div style="padding: 14px; border-radius: 10px; border: 1px solid var(--divider-color, rgba(255,255,255,0.12)); background: rgba(255,255,255,0.04); display: flex; flex-direction: column; gap: 10px;">
+                    <div>
+                      <div style="font-weight: 700; font-size: 14px;">📱 ${this._t('pwa_panel_card_title')}</div>
+                      <p style="margin: 4px 0 0; font-size: 12px; line-height: 1.45; color: var(--secondary-text-color, rgba(255,255,255,0.7));">${this._t('pwa_panel_card_desc')}</p>
+                    </div>
+
+                    <div>
+                      <label style="display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600;">${this._t('pwa_link_child_label')}</label>
+                      <select id="settings-pwa-link-child-select" style="width: 100%; padding: 8px 10px; border-radius: 8px; background: var(--card-background-color, rgba(0,0,0,0.25)); color: var(--primary-text-color, #fff); border: 1px solid var(--divider-color, rgba(255,255,255,0.15)); font-size: 13px; cursor: pointer;">
+                        <option value="" ${linkChild === '' ? 'selected' : ''}>${this._t('pwa_link_child_none')}</option>
+                        ${childNames.map(n => `
+                          <option value="${this._escapeHtml(n)}" ${linkChild === n ? 'selected' : ''}>
+                            👤 ${this._escapeHtml(n)}
+                          </option>
+                        `).join('')}
+                      </select>
+                    </div>
+
+                    <a href="${this._escapeHtml(pwaUrls.hostedUrl)}" target="_blank" rel="noopener noreferrer" style="display: block; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--divider-color, rgba(255,255,255,0.15)); background: var(--card-background-color, rgba(0,0,0,0.25)); color: var(--primary-color, #60a5fa); font-family: monospace; font-size: 11.5px; word-break: break-all; text-decoration: none;">
+                      ${this._escapeHtml(pwaUrls.hostedUrl)}
+                    </a>
+
+                    <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                      <a href="${this._escapeHtml(pwaUrls.hostedUrl)}" target="_blank" rel="noopener noreferrer" class="submit-btn" style="width: auto; padding: 8px 14px; font-size: 12.5px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+                        ↗ ${this._t('pwa_open_btn')}
+                      </a>
+                      <button type="button" id="settings-pwa-copy-btn" class="submit-btn secondary" style="width: auto; padding: 8px 14px; font-size: 12.5px;">
+                        📋 ${this._t('pwa_copy_btn')}
+                      </button>
+                      ${canShare ? `
+                        <button type="button" id="settings-pwa-share-btn" class="submit-btn secondary" style="width: auto; padding: 8px 14px; font-size: 12.5px;">
+                          📤 ${this._t('pwa_share_btn')}
+                        </button>
+                      ` : ''}
+                    </div>
+
+                    ${this._pwaFeedback && this._pwaFeedback.target === 'copy' ? `
+                      <div style="font-size: 12px; padding: 6px 10px; border-radius: 6px; background: ${this._pwaFeedback.text.includes('❌') ? 'rgba(239,68,68,0.2)' : 'rgba(34,197,94,0.2)'}; color: ${this._pwaFeedback.text.includes('❌') ? '#fca5a5' : '#86efac'}; border: 1px solid ${this._pwaFeedback.text.includes('❌') ? 'rgba(239,68,68,0.4)' : 'rgba(34,197,94,0.4)'};">
+                        ${this._escapeHtml(this._pwaFeedback.text)}
+                      </div>
+                    ` : ''}
+
+                    <p style="margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--secondary-text-color, rgba(255,255,255,0.65));">${this._t('pwa_install_steps')}</p>
+
+                    <a href="${this._escapeHtml(pwaUrls.localUrl)}" target="_blank" rel="noopener noreferrer" style="font-size: 11.5px; color: var(--secondary-text-color, rgba(255,255,255,0.7)); text-decoration: underline;">
+                      ↗ ${this._t('pwa_local_fallback')}
+                    </a>
+
+                    ${pwaUrls.usedExternalUrl ? `
+                      <div style="font-size: 11.5px; color: #86efac;">${this._t('pwa_using_external_url')}</div>
+                    ` : ''}
+                    ${inCompanion ? `
+                      <div style="font-size: 11.5px; padding: 8px 10px; border-radius: 8px; background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.35); color: #bae6fd;">
+                        ${this._t('pwa_companion_hint')}
+                      </div>
+                    ` : ''}
+                    ${!pwaUrls.isHttps ? `
+                      <div style="font-size: 11.5px; padding: 8px 10px; border-radius: 8px; background: rgba(245,158,11,0.16); border: 1px solid rgba(245,158,11,0.4); color: #fde68a;">
+                        ${this._t('pwa_https_required')}
+                      </div>
+                    ` : ''}
+                  </div>
+                ` : `
+                  <div style="padding: 14px; border-radius: 10px; border: 1px solid rgba(34,197,94,0.35); background: rgba(34,197,94,0.1); display: flex; flex-direction: column; gap: 10px;">
+                    <div>
+                      <div style="font-weight: 700; font-size: 13.5px; color: #86efac;">✅ ${this._t('pwa_connected_title')}</div>
+                      <div style="font-family: monospace; font-size: 11.5px; opacity: 0.85; word-break: break-all; margin-top: 2px;">${this._escapeHtml(bridge.haBaseUrl || '')}</div>
+                    </div>
+                    <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                      <button type="button" id="settings-pwa-reconnect-btn" class="submit-btn secondary" style="width: auto; padding: 7px 14px; font-size: 12.5px;">
+                        🔄 ${this._t('pwa_reconnect_btn')}
+                      </button>
+                      <button type="button" id="settings-pwa-logout-btn" class="delete-btn" style="padding: 7px 14px; font-size: 12.5px;">
+                        🚪 ${this._t('pwa_logout_btn')}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div style="padding: 14px; border-radius: 10px; border: 1px solid var(--divider-color, rgba(255,255,255,0.12)); background: rgba(255,255,255,0.04); display: flex; flex-direction: column; gap: 8px;">
+                    <div style="font-weight: 600; font-size: 13px;">📲 ${this._t('pwa_install_card_title')}</div>
+                    ${isStand ? `
+                      <div style="font-size: 12px; color: #86efac;">✅ ${this._t('pwa_running_standalone')}</div>
+                    ` : canPrompt ? `
+                      <button type="button" id="settings-pwa-install-btn" class="submit-btn" style="width: auto; padding: 8px 16px; font-size: 13px; align-self: flex-start;">
+                        ⬇️ ${this._t('pwa_install_btn')}
+                      </button>
+                    ` : `
+                      <p style="margin: 0; font-size: 12px; color: var(--secondary-text-color, rgba(255,255,255,0.7));">
+                        ${this._t(isIosDev ? 'pwa_install_ios_hint' : 'pwa_install_generic_hint')}
+                      </p>
+                    `}
+                  </div>
+
+                  <div style="padding: 14px; border-radius: 10px; border: 1px solid var(--divider-color, rgba(255,255,255,0.12)); background: rgba(255,255,255,0.04);">
+                    <div style="font-weight: 600; font-size: 13px; margin-bottom: 8px;">🎨 ${this._t('pwa_theme_title')}</div>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                      ${['auto', 'dark', 'light'].map(th => `
+                        <button type="button" class="pwa-theme-btn submit-btn secondary" data-theme="${th}" style="width: auto; padding: 7px 14px; font-size: 12.5px; ${activeTheme === th ? 'border-color: var(--primary-color, #3b82f6); background: rgba(59,130,246,0.22);' : ''}">
+                          ${th === 'auto' ? this._t('pwa_theme_auto') : th === 'dark' ? this._t('pwa_theme_dark') : this._t('pwa_theme_light')}
+                        </button>
+                      `).join('')}
+                    </div>
+                  </div>
+                `}
+
+                <div class="modal-actions" style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 8px;">
+                  <button type="button" class="submit-btn secondary" id="settings-cancel-btn">${this._t('cancel_btn')}</button>
+                </div>
+              </div>
+                `;
+              })() : `
               <!-- Timetable Tab in Settings -->
               <div class="settings-timetable-tab">
                 <form id="settings-yaml-import-form">
@@ -4713,6 +5107,104 @@ Natur und Technik:
         });
       }
 
+      const tabBtnPwa = root.querySelector('#settings-tab-btn-pwa');
+      if (tabBtnPwa) {
+        tabBtnPwa.addEventListener('click', (e) => {
+          e.preventDefault();
+          this._settingsTab = 'pwa';
+          this._pwaFeedback = null;
+          this.render();
+        });
+      }
+
+      const defaultChildSelect = root.querySelector('#settings-default-child-select');
+      if (defaultChildSelect) {
+        defaultChildSelect.addEventListener('change', (e) => {
+          this._setDefaultChild(e.target.value);
+        });
+      }
+
+      const pwaDefaultChildSelect = root.querySelector('#settings-pwa-default-child-select');
+      if (pwaDefaultChildSelect) {
+        pwaDefaultChildSelect.addEventListener('change', (e) => {
+          const val = e.target.value;
+          this._setDefaultChild(val);
+          if (val) {
+            this._selectedChild = val;
+            this._fetchUpcomingCalendarEvents();
+          }
+          this._pwaFeedback = { target: 'default_child', text: this._t('default_child_saved') };
+          this.render();
+        });
+      }
+
+      const pwaLinkChildSelect = root.querySelector('#settings-pwa-link-child-select');
+      if (pwaLinkChildSelect) {
+        pwaLinkChildSelect.addEventListener('change', (e) => {
+          this._pwaLinkChild = e.target.value;
+          this._pwaFeedback = null;
+          this.render();
+        });
+      }
+
+      const pwaCopyBtn = root.querySelector('#settings-pwa-copy-btn');
+      if (pwaCopyBtn) {
+        pwaCopyBtn.addEventListener('click', async () => {
+          const linkChild = this._pwaLinkChild !== undefined ? this._pwaLinkChild : (this._selectedChild || '');
+          const { hostedUrl } = this._resolvePwaUrls(linkChild);
+          const ok = await this._copyTextToClipboard(hostedUrl);
+          this._pwaFeedback = { target: 'copy', text: this._t(ok ? 'pwa_copied' : 'pwa_copy_failed') };
+          this.render();
+        });
+      }
+
+      const pwaShareBtn = root.querySelector('#settings-pwa-share-btn');
+      if (pwaShareBtn) {
+        pwaShareBtn.addEventListener('click', () => {
+          const linkChild = this._pwaLinkChild !== undefined ? this._pwaLinkChild : (this._selectedChild || '');
+          const { hostedUrl } = this._resolvePwaUrls(linkChild);
+          if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+            navigator.share({ title: this._t('panel_title'), url: hostedUrl }).catch(() => undefined);
+          }
+        });
+      }
+
+      const pwaInstallBtn = root.querySelector('#settings-pwa-install-btn');
+      if (pwaInstallBtn) {
+        pwaInstallBtn.addEventListener('click', async () => {
+          if (this._pwaBridge && typeof this._pwaBridge.promptInstall === 'function') {
+            await this._pwaBridge.promptInstall();
+          }
+        });
+      }
+
+      const pwaReconnectBtn = root.querySelector('#settings-pwa-reconnect-btn');
+      if (pwaReconnectBtn) {
+        pwaReconnectBtn.addEventListener('click', () => {
+          if (this._pwaBridge && typeof this._pwaBridge.reconnect === 'function') {
+            this._pwaBridge.reconnect();
+          }
+        });
+      }
+
+      const pwaLogoutBtn = root.querySelector('#settings-pwa-logout-btn');
+      if (pwaLogoutBtn) {
+        pwaLogoutBtn.addEventListener('click', async () => {
+          if (this._pwaBridge && typeof this._pwaBridge.logout === 'function') {
+            await this._pwaBridge.logout();
+          }
+        });
+      }
+
+      root.querySelectorAll('.pwa-theme-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const theme = btn.getAttribute('data-theme') || 'auto';
+          if (this._pwaBridge && typeof this._pwaBridge.setTheme === 'function') {
+            this._pwaBridge.setTheme(theme);
+          }
+        });
+      });
+
       const settingsForm = root.querySelector('#settings-form');
       if (settingsForm) {
         settingsForm.addEventListener('submit', async (e) => {
@@ -4720,6 +5212,10 @@ Natur und Technik:
           const selectedCountry = root.querySelector('#settings-country-select').value;
           const gradeLevelVal = root.querySelector('#settings-grade-level-input').value.trim();
           const calEntity = root.querySelector('#settings-calendar-select').value;
+          const defChildEl = root.querySelector('#settings-default-child-select');
+          if (defChildEl) {
+            this._setDefaultChild(defChildEl.value);
+          }
           const showPrep = root.querySelector('#settings-show-prep').checked;
           const showCal = root.querySelector('#settings-show-calendar').checked;
           const showTt = root.querySelector('#settings-show-timetable').checked;
